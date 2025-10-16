@@ -1,10 +1,20 @@
+# Maven & build
 target/
+*.log
+*.class
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
 .idea/
 *.iml
 *.iws
+*.ipr
 .DS_Store
+
+# OS files
+Thumbs.db
+
+# Node/Python (if added later)
 node_modules/
 venv/
 .env
-__pycache__/
-*.pyc
