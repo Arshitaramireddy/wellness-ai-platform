@@ -24,6 +24,7 @@
     <java.version>17</java.version>
     <maven.compiler.release>17</maven.compiler.release>
     <spring.boot.version>3.3.4</spring.boot.version>
+    <spring.cloud.version>2023.0.3</spring.cloud.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lombok.version>1.18.32</lombok.version>
   </properties>
@@ -35,6 +36,13 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>
         <version>${spring.boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-dependencies</artifactId>
+        <version>${spring.cloud.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

@@ -6,34 +6,34 @@ spring:
     name: api-gateway-service
   cloud:
     gateway:
-      # ---- CORS (so you can call from a browser during dev) ----
+      httpclient:
+        connect-timeout: 3000
+        response-timeout: 5s
       globalcors:
         corsConfigurations:
           '[/**]':
-            allowedOrigins: "*"
+            allowedOriginPatterns: ["*"]   # dev-friendly; tighten later
             allowedMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
-            allowedHeaders: "*"
+            allowedHeaders: ["*"]
             exposedHeaders: [Authorization, x-org, X-User-Id]
             allowCredentials: false
-
-      # ---- Routes ----
       routes:
-        # Identity service (Java, port 8082)
-        - id: identity-service
-          uri: http://localhost:8082
+        - id: identity
+          uri: lb://identity-org-service
           predicates:
             - Path=/identity/**
-          filters:
-            # we don't strip anything; identity service already serves under /identity/**
-            - PreserveHostHeader
-            - RemoveRequestHeader=Cookie
-
       default-filters:
         - RemoveRequestHeader=Cookie
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+
 
