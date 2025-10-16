@@ -1,0 +1,6 @@
+server:
+  port: 0
+spring:
+  application:
+    name: profiles-goals-service
+management.endpoints.web.exposure.include: health,info

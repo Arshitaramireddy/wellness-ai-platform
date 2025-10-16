@@ -1,0 +1,9 @@
+type Profile {
+  userId: ID!
+  gender: String
+  pronouns: String
+  heightCm: Int
+  weightKg: Float
+  activityLevel: String
+}
+type Query { profile(userId: ID!): Profile }

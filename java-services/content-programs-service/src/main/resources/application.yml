@@ -1,0 +1,6 @@
+server:
+  port: 0
+spring:
+  application:
+    name: content-programs-service
+management.endpoints.web.exposure.include: health,info

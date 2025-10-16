@@ -1,0 +1,4 @@
+server.port: 8085
+spring.application.name: graphql-service
+spring.graphql.path: /graphql
+spring.graphql.graphiql.enabled: true
