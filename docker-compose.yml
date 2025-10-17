@@ -1,52 +1,219 @@
-# wellness-ai-platform/docker-compose.yml
+version: "3.9"
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
+
 services:
+  # -------------------------------------------------------------------
+  # Infrastructure
+  # -------------------------------------------------------------------
   postgres:
-    image: postgres:16-alpine
-    container_name: wellness-postgres
+    image: postgres:16
     environment:
-      POSTGRES_USER: wellness
-      POSTGRES_PASSWORD: wellness
-      POSTGRES_DB: wellness
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-appdb}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
-      - ./infra/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-appdb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
-    container_name: wellness-redis
-    command: ["redis-server", "--appendonly", "yes"]
+    image: redis:7
+    command: ["redis-server","--appendonly","yes"]
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
 
-  zookeeper:
-    image: bitnami/zookeeper:latest
-    container_name: wellness-zookeeper
+  # -------------------------------------------------------------------
+  # Eureka Registry
+  # -------------------------------------------------------------------
+  registery-server:
+    build:
+      context: .
+      dockerfile: java-services/registery-server/Dockerfile
     environment:
-      - ALLOW_ANONYMOUS_LOGIN=yes
+      SERVER_PORT: 8088
     ports:
-      - "2181:2181"
+      - "8088:8088"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+    restart: unless-stopped
 
-  kafka:
-    image: bitnami/kafka:latest
-    container_name: wellness-kafka
-    depends_on:
-      - zookeeper
-    ports:
-      - "9092:9092"
+  # -------------------------------------------------------------------
+  # Java Microservices
+  # -------------------------------------------------------------------
+  api-gateway-service:
+    build:
+      context: .
+      dockerfile: java-services/api-gateway-service/Dockerfile
     environment:
-      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
-      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092
-      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://localhost:9092
-      - ALLOW_PLAINTEXT_LISTENER=yes
-
-  kafkaui:
-    image: provectuslabs/kafka-ui:latest
-    container_name: wellness-kafka-ui
-    depends_on:
-      - kafka
+      SERVER_PORT: 8080
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
     ports:
       - "8080:8080"
+    depends_on:
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  graphql-service:
+    build:
+      context: .
+      dockerfile: java-services/graphql-service/Dockerfile
     environment:
-      - KAFKA_CLUSTERS_0_NAME=local
-      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=kafka:9092
+      SERVER_PORT: 8081
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8081:8081"
+    depends_on:
+      api-gateway-service:
+        condition: service_started
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  identity-org-service:
+    build:
+      context: .
+      dockerfile: java-services/identity-org-service/Dockerfile
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  profiles-goals-service:
+    build:
+      context: .
+      dockerfile: java-services/profiles-goals-service/Dockerfile
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  notifications-service:
+    build:
+      context: .
+      dockerfile: java-services/notifications-service/Dockerfile
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      REDIS_URL: redis://redis:6379/0
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  content-programs-service:
+    build:
+      context: .
+      dockerfile: java-services/content-programs-service/Dockerfile
+    environment:
+      SERVER_PORT: 8085
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  habits-service:
+    build:
+      context: .
+      dockerfile: java-services/habits-service/Dockerfile
+    environment:
+      SERVER_PORT: 8086
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8086:8086"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
+
+  sessions-telemetry-service:
+    build:
+      context: .
+      dockerfile: java-services/sessions-telemetry-service/Dockerfile
+    environment:
+      SERVER_PORT: 8087
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-appdb}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://registery-server:8088/eureka
+    ports:
+      - "8087:8087"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      registery-server:
+        condition: service_started
+    networks: [backend]
+    restart: unless-stopped
