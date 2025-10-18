@@ -1,10 +1,6 @@
 package com.wellness.identity.org.service.controller;
 
-import com.wellness.identity.org.service.dto.CreateOrgRequest;
-import com.wellness.identity.org.service.dto.MeResponse;
-import com.wellness.identity.org.service.dto.OrgDto;
-import com.wellness.identity.org.service.dto.UpsertUserRequest;
-import com.wellness.identity.org.service.dto.UserDto;
+import com.wellness.identity.org.service.dto.*;
 import com.wellness.identity.org.service.service.IdentityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -28,6 +24,16 @@ public class IdentityController {
   public MeResponse me(@RequestAttribute("userId") String userId,
                        @RequestAttribute("orgId") String orgId) {
     return svc.me(orgId, userId);
+  }
+
+  @PostMapping("/register")
+  public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+    return ResponseEntity.ok(svc.register(req));
+  }
+
+  @PostMapping("/login")
+  public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+    return ResponseEntity.ok(svc.login(req));
   }
 
   @PostMapping(value="/orgs", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
