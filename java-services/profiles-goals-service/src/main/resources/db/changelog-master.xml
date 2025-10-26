@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.19.xsd">
+
+    <!-- schema_name passed dynamically by the service -->
+    <property name="schema_name" value="${schema_name}"/>
+
+    <include file="tables/002_create-table-profiles.xml" relativeToChangelogFile="true"/>
+    <include file="tables/003_create-table-profile_history.xml" relativeToChangelogFile="true"/>
+    <include file="tables/004_create-table-goals.xml" relativeToChangelogFile="true"/>
+    <include file="tables/005_create-table-goal_progress.xml" relativeToChangelogFile="true"/>
+    <include file="tables/006_create-table-goal_reflections.xml" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>
