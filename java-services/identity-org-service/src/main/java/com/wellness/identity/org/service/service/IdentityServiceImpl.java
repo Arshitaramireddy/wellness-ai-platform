@@ -1,14 +1,14 @@
 package com.wellness.identity.org.service.service;
 
-import com.wellness.identity.org.service.domain.entity.OrgUser;
-import com.wellness.identity.org.service.domain.entity.Tenant;
-import com.wellness.identity.org.service.domain.entity.User;
+import com.wellness.identity.org.service.domain.entity.*;
 import com.wellness.identity.org.service.dto.*;
+import com.wellness.identity.org.service.repo.AuthUserRepository;
 import com.wellness.identity.org.service.repo.IdentityRepository;
-import com.wellness.identity.org.service.repo.UserRepository;
+import com.wellness.identity.org.service.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;  // <-- add this import
 
 import java.time.Instant;
 import java.util.Locale;
@@ -18,22 +18,18 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class IdentityServiceImpl implements IdentityService {
 
+    private static final String DEFAULT_ORG = "acme";
+
     private final IdentityRepository repo;
-    private final UserRepository userRepo;
+    private final AuthUserRepository authRepo;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
 
-    // =========================================================
-    // 1️⃣  Existing core identity CRUD
-    // =========================================================
+    // ---------- identity (org/user) ----------
     @Override
     public Tenant upsertOrg(String id, String name) {
         return repo.findOrg(id).orElseGet(() -> {
-            Tenant t = Tenant.builder()
-                    .id(id)
-                    .name(name)
-                    .createdAt(Instant.now())
-                    .build();
+            Tenant t = Tenant.builder().id(id).name(name).createdAt(Instant.now()).build();
             repo.createOrg(t);
             return t;
         });
@@ -41,26 +37,19 @@ public class IdentityServiceImpl implements IdentityService {
 
     @Override
     public User upsertUser(String userId, String displayName, String email) {
-        return repo.findUser(userId).orElseGet(() -> {
-            String emailNorm = email == null ? null : email.toLowerCase(Locale.ROOT);
-            User u = User.builder()
-                    .id(userId)
-                    .displayName(displayName)
-                    .emailNorm(emailNorm)
-                    .status("active")
-                    .createdAt(Instant.now())
-                    .build();
-            repo.upsertUser(u);
-            return u;
-        });
+        String emailNorm = email == null ? null : email.toLowerCase(Locale.ROOT);
+        User u = User.builder()
+                .id(userId).displayName(displayName).emailNorm(emailNorm)
+                .status("active").createdAt(Instant.now())
+                .build();
+        repo.upsertUser(u);
+        return u;
     }
 
     @Override
     public OrgUser linkUserToOrg(String orgId, String userId, String roles) {
         OrgUser ou = OrgUser.builder()
-                .orgId(orgId)
-                .userId(userId)
-                .roles(roles == null ? "user" : roles)
+                .orgId(orgId).userId(userId).roles(roles == null ? "user" : roles)
                 .build();
         repo.addMembership(ou);
         return ou;
@@ -78,45 +67,87 @@ public class IdentityServiceImpl implements IdentityService {
         );
     }
 
-    // =========================================================
-    // 2️⃣  New Authentication (Register / Login)
-    // =========================================================
+    // ---------- helpers ----------
+    /** Ensure a logical user exists (id = lowercased email) and return it. */
+    private User ensureLogicalUser(String emailNorm, String displayName) {
+        return repo.findUser(emailNorm).orElseGet(() -> {
+            User u = User.builder()
+                    .id(emailNorm)
+                    .displayName(displayName == null ? emailNorm : displayName)
+                    .emailNorm(emailNorm)
+                    .status("active")
+                    .createdAt(Instant.now())
+                    .build();
+            repo.upsertUser(u);
+            return u;
+        });
+    }
 
-    @Override
-    public Object register(RegisterRequest request) {
-        if (userRepo.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already exists");
+    /** Ensure membership exists; create only if missing. */
+    private void ensureMembership(String orgId, String userId, String roles) {
+        if (!repo.isMember(orgId, userId)) {
+            repo.addMembership(OrgUser.builder()
+                    .orgId(orgId)
+                    .userId(userId)
+                    .roles(roles == null ? "user" : roles)
+                    .build());
         }
+    }
 
-        User user = new User();
-        user.setEmail(request.getEmail());
-        user.setPassword(encoder.encode(request.getPassword()));
-        user.setDisplayName(request.getFullName());
-        user.setStatus("active");
-        user.setCreatedAt(Instant.now());
+    /** Ensure default tenant exists (idempotent). */
+    private void ensureDefaultOrg() {
+        repo.findOrg(DEFAULT_ORG).orElseGet(() -> {
+            Tenant t = Tenant.builder()
+                    .id(DEFAULT_ORG)
+                    .name("Acme Inc")
+                    .createdAt(Instant.now())
+                    .build();
+            repo.createOrg(t);
+            return t;
+        });
+    }
 
-        userRepo.save(user);
+    // ---------- auth (register/login) ----------
+    @Override
+    @Transactional
+    public AuthResponse register(RegisterRequest req) {
+        final String emailNorm = req.getEmail().toLowerCase(Locale.ROOT);
 
-        return Map.of(
-                "message", "User registered successfully",
-                "email", user.getEmail()
-        );
+        // Upsert auth account (idempotent)
+        var auth = authRepo.findByEmail(emailNorm).orElseGet(() -> {
+            AuthUser au = new AuthUser();
+            au.setEmail(emailNorm);
+            au.setPassword(encoder.encode(req.getPassword()));
+            au.setFullName(req.getFullName());
+            return authRepo.save(au);
+        });
+
+        // Make sure platform side is consistent
+        ensureDefaultOrg();
+        var user = ensureLogicalUser(emailNorm, auth.getFullName() != null ? auth.getFullName() : req.getFullName());
+        ensureMembership(DEFAULT_ORG, user.getId(), "user");
+
+        // Issue JWT (include org)
+        return jwt.issueBearer(emailNorm, Map.of("orgId", DEFAULT_ORG));
     }
 
     @Override
-    public Object login(LoginRequest request) {
-        User user = userRepo.findByEmail(request.getEmail())
+    @Transactional
+    public AuthResponse login(LoginRequest req) {
+        final String emailNorm = req.getEmail().toLowerCase(Locale.ROOT);
+
+        var au = authRepo.findByEmail(emailNorm)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
 
-        if (!encoder.matches(request.getPassword(), user.getPassword())) {
+        if (!encoder.matches(req.getPassword(), au.getPassword())) {
             throw new IllegalArgumentException("Invalid credentials");
         }
 
-        String token = jwt.generateToken(user.getEmail());
-        return Map.of(
-                "token", token,
-                "user", user.getEmail(),
-                "displayName", user.getDisplayName()
-        );
+        // Keep platform side consistent
+        ensureDefaultOrg();
+        var user = ensureLogicalUser(emailNorm, au.getFullName());
+        ensureMembership(DEFAULT_ORG, user.getId(), "user");
+
+        return jwt.issueBearer(emailNorm, Map.of("orgId", DEFAULT_ORG));
     }
 }

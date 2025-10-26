@@ -1,9 +1,9 @@
 package com.wellness.identity.org.service.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import lombok.Data;
 
-public record LoginRequest(
-        @NotBlank String userId,
-        @NotBlank String orgId,
-        @NotBlank String password
-) {}
+@Data
+public class LoginRequest {
+    private String email;
+    private String password;
+}
