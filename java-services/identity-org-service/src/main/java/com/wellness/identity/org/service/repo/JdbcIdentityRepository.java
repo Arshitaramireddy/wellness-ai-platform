@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -40,65 +41,66 @@ public class JdbcIdentityRepository implements IdentityRepository {
   // ---------- queries ----------
   @Override
   public Optional<Tenant> findOrg(String id) {
-    String sql = "SELECT id,name,created_at FROM tenants WHERE id=?";
+    String sql = "SELECT id, name, created_at FROM tenants WHERE id = ?";
     return jdbc.query(sql, rs -> rs.next() ? Optional.of(mapTenant(rs)) : Optional.empty(), id);
   }
 
   @Override
   public Optional<User> findUser(String id) {
-    String sql = "SELECT id,display_name,email_norm,status,created_at FROM users WHERE id=?";
+    String sql = "SELECT id, display_name, email_norm, status, created_at FROM users WHERE id = ?";
     return jdbc.query(sql, rs -> rs.next() ? Optional.of(mapUser(rs)) : Optional.empty(), id);
   }
 
   @Override
   public boolean isMember(String orgId, String userId) {
     Integer c = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM org_users WHERE org_id=? AND user_id=?",
+            "SELECT COUNT(*) FROM org_users WHERE org_id = ? AND user_id = ?",
             Integer.class, orgId, userId);
     return c != null && c > 0;
   }
 
-  // ---------- mutations ----------
+  // ---------- mutations (Postgres) ----------
   @Override
   public int createOrg(Tenant t) {
-    // idempotent insert if not exists
-    return jdbc.update(
-            "MERGE INTO tenants (id, name, created_at) KEY(id) VALUES (?,?,?)",
-            t.getId(), t.getName(),
-            java.sql.Timestamp.from(t.getCreatedAt() == null ? Instant.now() : t.getCreatedAt()));
+    // upsert by id
+    String sql = """
+        INSERT INTO tenants (id, name, created_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT (id) DO UPDATE SET
+          name = EXCLUDED.name
+        """;
+    return jdbc.update(sql,
+            t.getId(),
+            t.getName(),
+            Timestamp.from(t.getCreatedAt() == null ? Instant.now() : t.getCreatedAt()));
   }
 
   @Override
   public int upsertUser(User u) {
-    // try update then insert if no rows
-    int updated = jdbc.update(
-            "UPDATE users SET display_name=?, email_norm=?, status=? WHERE id=?",
-            u.getDisplayName(), u.getEmailNorm(), u.getStatus(), u.getId()
-    );
-    if (updated == 0) {
-      return jdbc.update(
-              "INSERT INTO users (id, display_name, email_norm, status, created_at) VALUES (?,?,?,?,?)",
-              u.getId(), u.getDisplayName(), u.getEmailNorm(),
-              u.getStatus() == null ? "active" : u.getStatus(),
-              java.sql.Timestamp.from(u.getCreatedAt() == null ? Instant.now() : u.getCreatedAt())
-      );
-    }
-    return updated;
+    String sql = """
+        INSERT INTO users (id, display_name, email_norm, status, created_at)
+        VALUES (?, ?, ?, COALESCE(?, 'active'), ?)
+        ON CONFLICT (id) DO UPDATE SET
+          display_name = EXCLUDED.display_name,
+          email_norm   = EXCLUDED.email_norm,
+          status       = EXCLUDED.status
+        """;
+    return jdbc.update(sql,
+            u.getId(),
+            u.getDisplayName(),
+            u.getEmailNorm(),
+            u.getStatus(),
+            Timestamp.from(u.getCreatedAt() == null ? Instant.now() : u.getCreatedAt()));
   }
 
   @Override
   public int addMembership(OrgUser ou) {
-    // upsert by PK (org_id,user_id)
-    int updated = jdbc.update(
-            "UPDATE org_users SET roles=? WHERE org_id=? AND user_id=?",
-            ou.getRoles(), ou.getOrgId(), ou.getUserId()
-    );
-    if (updated == 0) {
-      return jdbc.update(
-              "INSERT INTO org_users (org_id, user_id, roles) VALUES (?,?,?)",
-              ou.getOrgId(), ou.getUserId(), ou.getRoles()
-      );
-    }
-    return updated;
+    String sql = """
+        INSERT INTO org_users (org_id, user_id, roles)
+        VALUES (?, ?, ?)
+        ON CONFLICT (org_id, user_id) DO UPDATE SET
+          roles = EXCLUDED.roles
+        """;
+    return jdbc.update(sql, ou.getOrgId(), ou.getUserId(), ou.getRoles());
   }
 }

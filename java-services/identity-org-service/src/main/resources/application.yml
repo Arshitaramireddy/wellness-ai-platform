@@ -1,40 +1,47 @@
-#server:
- # port: 0
-#spring:
- # application:
-  #  name: identity-org-service
-#management.endpoints.web.exposure.include: health,info
-
 server:
   port: 8082
 
 spring:
   application:
     name: identity-org-service
+
   datasource:
-    url: jdbc:h2:mem:identitydb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
-    driver-class-name: org.h2.Driver
-    username: sa
-    password: ""
+    url: jdbc:postgresql://localhost:5432/wellness_identity
+    username: postgres
+    password: 5133940123
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: true
+
   flyway:
     enabled: true
     locations: classpath:db/migration
-  h2:
-    console:
-      enabled: true
-      path: /h2
 
 eureka:
   client:
     serviceUrl:
       defaultZone: http://localhost:8761/eureka
-  instance:
-    prefer-ip-address: true
+
+security:
+  jwt:
+    # 32+ random bytes, Base64-encoded (HS256 key)
+    secret: m6uyLM3JJOa+LBEu2MFDBQL9sMPs7jlHCmA9k9aWA6Q=
+    exp-seconds: 86400         # 1 hour
+    issuer: "wellness-identity"
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,mappings,beans
 
+logging:
+  level:
+    org.springframework.security: DEBUG
 
