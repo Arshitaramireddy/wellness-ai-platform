@@ -1,6 +1,37 @@
 server:
-  port: 0
+  port: ${SERVER_PORT:8083}
+
 spring:
   application:
     name: profiles-goals-service
-management.endpoints.web.exposure.include: health,info
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/appdb}
+    username: ${SPRING_DATASOURCE_USERNAME:app}
+    password: ${SPRING_DATASOURCE_PASSWORD:app}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog-master.xml
+    parameters:
+      schema_name: public
+
+spring.sql.init.mode: never
+
+logging:
+  level:
+    liquibase: info
+    org.springframework.jdbc: info
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

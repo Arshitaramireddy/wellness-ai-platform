@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+      http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="003-org_users-${schema_name}" author="identity">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists schemaName="${schema_name}" tableName="org_users"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="org_users" schemaName="${schema_name}">
+            <column name="org_id" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_id" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="roles" type="varchar(255)" defaultValue="user">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey schemaName="${schema_name}"
+                       tableName="org_users"
+                       columnNames="org_id,user_id"
+                       constraintName="pk_org_users"/>
+
+        <addForeignKeyConstraint constraintName="fk_org_users_org"
+                                 baseTableSchemaName="${schema_name}"
+                                 baseTableName="org_users"
+                                 baseColumnNames="org_id"
+                                 referencedTableSchemaName="${schema_name}"
+                                 referencedTableName="tenants"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+
+        <addForeignKeyConstraint constraintName="fk_org_users_user"
+                                 baseTableSchemaName="${schema_name}"
+                                 baseTableName="org_users"
+                                 baseColumnNames="user_id"
+                                 referencedTableSchemaName="${schema_name}"
+                                 referencedTableName="users"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"/>
+    </changeSet>
+</databaseChangeLog>

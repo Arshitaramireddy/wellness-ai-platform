@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+      http://www.liquibase.org/xml/ns/dbchangelog
+      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <changeSet id="002-users-${schema_name}" author="identity">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists schemaName="${schema_name}" tableName="users"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="users" schemaName="${schema_name}">
+            <column name="id" type="varchar(64)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="display_name" type="varchar(255)"/>
+            <column name="email_norm" type="varchar(320)"/>
+            <column name="status" type="varchar(32)" defaultValue="active">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <!-- Unique normalized email if desired -->
+        <addUniqueConstraint schemaName="${schema_name}"
+                             tableName="users"
+                             columnNames="email_norm"
+                             constraintName="ux_users_email_norm"/>
+    </changeSet>
+</databaseChangeLog>

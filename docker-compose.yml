@@ -1,15 +1,6 @@
-version: "3.9"
-
-networks:
-  backend:
-
-volumes:
-  pgdata:
+# Compose v2: no "version:" key
 
 services:
-  # -------------------------------------------------------------------
-  # Infrastructure
-  # -------------------------------------------------------------------
   postgres:
     image: postgres:16
     environment:
@@ -52,6 +43,8 @@ services:
       SERVER_PORT: 8088
     ports:
       - "8088:8088"
+    # NOTE: If your runtime image doesn't have curl/wget, either install one in the Dockerfile
+    # or switch condition to service_started below.
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8088/actuator/health || exit 1"]
       interval: 15s
@@ -74,7 +67,8 @@ services:
       - "8080:8080"
     depends_on:
       registery-server:
-        condition: service_started
+        # if healthcheck is unreliable due to missing curl, change to service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -91,7 +85,7 @@ services:
       api-gateway-service:
         condition: service_started
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -111,7 +105,7 @@ services:
       postgres:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -131,7 +125,7 @@ services:
       postgres:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -154,7 +148,7 @@ services:
       redis:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -174,7 +168,7 @@ services:
       postgres:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -194,7 +188,7 @@ services:
       postgres:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
 
@@ -214,6 +208,14 @@ services:
       postgres:
         condition: service_healthy
       registery-server:
-        condition: service_started
+        condition: service_healthy
     networks: [backend]
     restart: unless-stopped
+
+# ---- required by your services above ----
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pgdata:

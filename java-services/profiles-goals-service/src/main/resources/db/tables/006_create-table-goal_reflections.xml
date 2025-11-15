@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.19.xsd">
+
+    <changeSet id="006-create-table-goal-reflections-${schema_name}" author="profiles-goals-service">
+        <createTable tableName="goal_reflections" schemaName="${schema_name}">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="goal_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reflection_date" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mood" type="text"/>
+            <column name="notes" type="text"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="goal_reflections"
+                baseColumnNames="goal_id"
+                baseTableSchemaName="${schema_name}"
+                referencedTableName="goals"
+                referencedColumnNames="id"
+                referencedTableSchemaName="${schema_name}"
+                constraintName="fk_goal_reflections_goals_${schema_name}"
+                onDelete="CASCADE"/>
+    </changeSet>
+
+</databaseChangeLog>

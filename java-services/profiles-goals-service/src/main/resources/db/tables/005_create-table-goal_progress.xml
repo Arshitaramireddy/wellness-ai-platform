@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.19.xsd">
+
+    <changeSet id="005-create-table-goal-progress-${schema_name}" author="profiles-goals-service">
+        <createTable tableName="goal_progress" schemaName="${schema_name}">
+            <column name="id" type="uuid" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="goal_id" type="uuid">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recorded_on" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="progress_value" type="numeric(12,4)"/>
+            <column name="notes" type="text"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="goal_progress"
+                baseColumnNames="goal_id"
+                baseTableSchemaName="${schema_name}"
+                referencedTableName="goals"
+                referencedColumnNames="id"
+                referencedTableSchemaName="${schema_name}"
+                constraintName="fk_goal_progress_goals_${schema_name}"
+                onDelete="CASCADE"/>
+    </changeSet>
+
+</databaseChangeLog>
