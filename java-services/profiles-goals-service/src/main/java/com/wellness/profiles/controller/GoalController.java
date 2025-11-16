@@ -5,6 +5,7 @@ import com.wellness.profiles.facade.GoalsFacade;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,24 +27,22 @@ public class GoalController implements CrudController<GoalsDTO, UUID>{
 
     }
     @Override
-    public ResponseEntity<GoalsDTO> getById(UUID id) {
-        GoalsDTO getById=goalsFacade.getById(id);
-        return ResponseEntity.ok(getById);
+    public ResponseEntity<GoalsDTO> getById(@PathVariable("id") UUID id) {
+
+        return ResponseEntity.ok(goalsFacade.getById(id));
     }
     @Override
     public ResponseEntity<List<GoalsDTO>> getAll(){
-        ResponseEntity<List<GoalsDTO>> getAll=goalsFacade.getAll();
-        return getAll;
+        return ResponseEntity.ok(goalsFacade.getAll());
     }
     @Override
-    public ResponseEntity<GoalsDTO> update(UUID id, GoalsDTO goalsDTO) {
-        GoalsDTO update=goalsFacade.update(id);
-        return ResponseEntity.ok(update);
+    public ResponseEntity<GoalsDTO> update(@PathVariable("id") UUID id,@RequestBody GoalsDTO goalsDTO) {
+        return ResponseEntity.ok(goalsFacade.update(id,goalsDTO));
     }
     @Override
-    public ResponseEntity<GoalsDTO> delete(UUID id) {
-        GoalsDTO delete=goalsFacade.delete(id);
-        return ResponseEntity.ok(delete);
+    public ResponseEntity<GoalsDTO> delete(@PathVariable("id") UUID id) {
+        goalsFacade.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
 

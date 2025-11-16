@@ -32,4 +32,13 @@ public class GoalsFacade {
     public List<GoalsDTO> getAll(){
         return goalsService.getAll().stream().map(toDTO::convert).collect(Collectors.toList());
     }
+    public GoalsDTO update(UUID id, GoalsDTO goalsDTO){
+        GoalsEntity entity=toEntity.convert(goalsDTO);
+        entity.setId(id);
+        GoalsEntity updated = goalsService.update(id,entity);
+        return toDTO.convert(updated);
+    }
+    public void delete(UUID id) {
+        goalsService.delete(id);
+    }
 }

@@ -2,7 +2,11 @@ package com.wellness.profiles.converter;
 
 import com.wellness.profiles.dto.GoalsDTO;
 import com.wellness.profiles.entity.GoalsEntity;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
+@Slf4j
+@Component
 public class GoalsEntitytoGoalsDto implements Converter<GoalsEntity, GoalsDTO> {
     @Override
     public GoalsDTO convert(GoalsEntity source) {
