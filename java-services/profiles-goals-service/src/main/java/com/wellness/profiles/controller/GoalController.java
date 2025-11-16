@@ -17,33 +17,35 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/goals")
 @RequiredArgsConstructor
-public class GoalController implements CrudController<GoalsDTO, UUID>{
+public class GoalController implements CrudController<GoalsDTO, UUID> {
+
     private final GoalsFacade goalsFacade;
 
     @Override
-   public  ResponseEntity<GoalsDTO> create(@RequestBody GoalsDTO goalsDTO){
-            GoalsDTO created=goalsFacade.create(goalsDTO);
-                    return ResponseEntity.ok(created);
-
+    public ResponseEntity<GoalsDTO> create(@RequestBody GoalsDTO goalsDTO) {
+        GoalsDTO created = goalsFacade.create(goalsDTO);
+        return ResponseEntity.ok(created);
     }
+
     @Override
     public ResponseEntity<GoalsDTO> getById(@PathVariable("id") UUID id) {
-
         return ResponseEntity.ok(goalsFacade.getById(id));
     }
+
     @Override
-    public ResponseEntity<List<GoalsDTO>> getAll(){
+    public ResponseEntity<List<GoalsDTO>> getAll() {
         return ResponseEntity.ok(goalsFacade.getAll());
     }
+
     @Override
-    public ResponseEntity<GoalsDTO> update(@PathVariable("id") UUID id,@RequestBody GoalsDTO goalsDTO) {
-        return ResponseEntity.ok(goalsFacade.update(id,goalsDTO));
+    public ResponseEntity<GoalsDTO> update(
+            @PathVariable("id") UUID id, @RequestBody GoalsDTO goalsDTO) {
+        return ResponseEntity.ok(goalsFacade.update(id, goalsDTO));
     }
+
     @Override
     public ResponseEntity<GoalsDTO> delete(@PathVariable("id") UUID id) {
         goalsFacade.delete(id);
         return ResponseEntity.noContent().build();
     }
-
-
 }
